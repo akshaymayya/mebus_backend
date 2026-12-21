@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -27,23 +26,23 @@ enum RoleScope {
 }
 
 model Organisation {
-  id        String             @id @default(uuid()) @db.Uuid
-  name      String
-  slug      String             @unique
-  status    OrganisationStatus @default(ACTIVE)
+  id     String             @id @default(uuid()) @db.Uuid
+  name   String
+  slug   String             @unique
+  status OrganisationStatus @default(ACTIVE)
 
   branches  Branch[]
   users     User[]
   roles     Role[]
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("organisations")
 }
 
 model Branch {
-  id             String       @id @default(uuid()) @db.Uuid
-  organisationId String       @db.Uuid
+  id             String  @id @default(uuid()) @db.Uuid
+  organisationId String  @db.Uuid
   name           String
   code           String
   address        String?
@@ -51,14 +50,14 @@ model Branch {
   state          String?
   pincode        String?
   phone          String?
-  isActive       Boolean      @default(true)
+  isActive       Boolean @default(true)
 
-  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  userBranches   UserBranch[]
-  userRoles      UserRole[]
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  userBranches UserBranch[]
+  userRoles    UserRole[]
 
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([organisationId, code])
   @@index([organisationId])
@@ -66,21 +65,29 @@ model Branch {
 }
 
 model User {
-  id             String       @id @default(uuid()) @db.Uuid
-  organisationId String       @db.Uuid
+  id             String     @id @default(uuid()) @db.Uuid
+  organisationId String     @db.Uuid
   name           String
   email          String
   phone          String?
   passwordHash   String?
-  status         UserStatus   @default(INVITED)
-  lastLoginAt    DateTime?
+  status         UserStatus @default(INVITED)
 
-  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  branches       UserBranch[]
-  roles          UserRole[]
+  emailVerifiedAt     DateTime?
+  passwordChangedAt   DateTime?
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
 
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  organisation        Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  branches            UserBranch[]
+  roles               UserRole[]
+  sessions            AuthSession[]
+  invitations         Invitation[]
+  passwordResetTokens PasswordResetToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([organisationId, email])
   @@index([organisationId, status])
@@ -88,12 +95,12 @@ model User {
 }
 
 model UserBranch {
-  id       String   @id @default(uuid()) @db.Uuid
-  userId   String   @db.Uuid
-  branchId String   @db.Uuid
+  id       String @id @default(uuid()) @db.Uuid
+  userId   String @db.Uuid
+  branchId String @db.Uuid
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
@@ -103,19 +110,19 @@ model UserBranch {
 }
 
 model Role {
-  id             String       @id @default(uuid()) @db.Uuid
-  organisationId String       @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  organisationId String    @db.Uuid
   name           String
   description    String?
-  scope          RoleScope    @default(BRANCH)
-  isSystem       Boolean      @default(false)
+  scope          RoleScope @default(BRANCH)
+  isSystem       Boolean   @default(false)
 
-  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  users          UserRole[]
-  permissions    RolePermission[]
+  organisation Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  users        UserRole[]
+  permissions  RolePermission[]
 
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([organisationId, name])
   @@index([organisationId])
@@ -132,12 +139,12 @@ model Permission {
 }
 
 model RolePermission {
-  id           String     @id @default(uuid()) @db.Uuid
-  roleId       String     @db.Uuid
-  permissionId String     @db.Uuid
+  id           String @id @default(uuid()) @db.Uuid
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
 
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@unique([roleId, permissionId])
   @@map("role_permissions")
@@ -149,12 +156,63 @@ model UserRole {
   roleId   String  @db.Uuid
   branchId String? @db.Uuid
 
-  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role     Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
   @@index([branchId])
   @@map("user_roles")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  userAgent        String?
+  ipAddress        String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([userId, revokedAt])
+  @@map("auth_sessions")
+}
+
+model Invitation {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+  @@map("invitations")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
 }

@@ -1,6 +1,23 @@
 
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
 import { PrismaClient } from '@mebus/database';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+
+interface AuthenticatedRequest extends Request {
+  user: {
+    id: string;
+    organisationId: string;
+    name: string;
+    email: string;
+    sessionId: string;
+  };
+}
 
 @Controller('health')
 export class DatabaseController {
@@ -19,6 +36,15 @@ export class DatabaseController {
       status: 'connected',
       database: result[0].database,
       serverTime: result[0].server_time,
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('protected')
+  checkProtectedRoute(@Req() request: AuthenticatedRequest) {
+    return {
+      message: 'Authentication successful',
+      user: request.user,
     };
   }
 }
